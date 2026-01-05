@@ -9,7 +9,6 @@
 
 # Linker output
 *.ilk
-*.ld
 *.map
 *.exp
 
