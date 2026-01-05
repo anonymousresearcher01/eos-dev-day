@@ -9,6 +9,7 @@
 
 # Linker output
 *.ilk
+*.ld
 *.map
 *.exp
 
@@ -35,6 +36,7 @@
 *.i*86
 *.x86_64
 *.hex
+.axf
 
 # Debug files
 *.dSYM/
