@@ -9,8 +9,8 @@
     @ 외부에서 참조 가능한 심볼로 노출
 
 vector_start:
-    MOV R0, R1
-    @ R1 값을 R0 으로 복사
+    LDR		R0, =0x10000000
+	LDR		R1, [R0]
 
 vector_end:
     .space 1024, 0
