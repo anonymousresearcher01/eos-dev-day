@@ -9,6 +9,9 @@ SECTIONS
 		*(vector_start)
 		*(.text .rodata)
 	}
+    
+	. = 0x04800000;
+	
 	.data :
 	{
 		*(.data)

@@ -14,6 +14,10 @@ LINKER_SCRIPT = ./navilos.ld # 링커 스크립트 명시
 ASM_SRCS = $(wildcard boot/*.S) # boot 디렉토리의 모든 S 확장자를 갖는 파일을 목록화
 ASM_OBJS = $(patsubst boot/%.S, build/%.o, $(ASM_SRCS)) # pattern substitute 로 원본 패턴 (boot/%.S) 을 치환할 패턴 (build/%.o) 으로 바꾸는데, 대상 문자열 ($(ASM_SRCS)) 에 대해서 수행
 
+INC_DIRS  = -I include
+
+CFLAGS = -c -g -std=c11
+
 navilos = build/navilos.axf
 navilos_bin = build/navilos.bin
 
@@ -42,4 +46,4 @@ $(navilos): $(ASM_OBJS) $(LINKER_SCRIPT) # navilos.axf 를 만들기 위해서, 
 	
 build/%.o: boot/%.S
 	mkdir -p $(shell dirname $@)
-	$(AS) -march=$(ARCH) -mcpu=$(MCPU) -g -o $@ $<
+	$(CC) -mcpu=$(MCPU) $(INC_DIRS) $(CFLAGS) -o $@ $<
