@@ -10,9 +10,14 @@ OC = arm-none-eabi-objcopy
 
 LINKER_SCRIPT = ./navilos.ld # 링커 스크립트 명시
 
+MAP_FILE = build/navilos.map
+
 # ASM_SRCS 와 ASM_OBJS 는 각각 어셈블리 소스 파일 목록과 오브젝트 파일 목록이다.
 ASM_SRCS = $(wildcard boot/*.S) # boot 디렉토리의 모든 S 확장자를 갖는 파일을 목록화
-ASM_OBJS = $(patsubst boot/%.S, build/%.o, $(ASM_SRCS)) # pattern substitute 로 원본 패턴 (boot/%.S) 을 치환할 패턴 (build/%.o) 으로 바꾸는데, 대상 문자열 ($(ASM_SRCS)) 에 대해서 수행
+ASM_OBJS = $(patsubst boot/%.S, build/%.os, $(ASM_SRCS)) # pattern substitute 로 원본 패턴 (boot/%.S) 을 치환할 패턴 (build/%.o) 으로 바꾸는데, 대상 문자열 ($(ASM_SRCS)) 에 대해서 수행
+
+C_SRCS = $(wildcard boot/*.c)
+C_OBJS = $(patsubst boot/%.c, build/%.o, $(C_SRCS))
 
 INC_DIRS  = -I include
 
@@ -40,10 +45,14 @@ gdb:
 kill:
 	kill -9 `ps aux | grep 'qemu' | awk 'NR==1{print $$2}'`
 
-$(navilos): $(ASM_OBJS) $(LINKER_SCRIPT) # navilos.axf 를 만들기 위해서, 필요한 두 소스: $(ASM_OBJS) $(LINKER_SCRIPT)
-	$(LD) -n -T $(LINKER_SCRIPT) -o $(navilos) $(ASM_OBJS)
+$(navilos): $(ASM_OBJS) $(C_OBJS) $(LINKER_SCRIPT)
+	$(LD) -n -T $(LINKER_SCRIPT) -o $(navilos) $(ASM_OBJS) $(C_OBJS) -Map=$(MAP_FILE)
 	$(OC) -O binary $(navilos) $(navilos_bin)
-	
-build/%.o: boot/%.S
+
+build/%.os: $(ASM_SRCS)
 	mkdir -p $(shell dirname $@)
-	$(CC) -mcpu=$(MCPU) $(INC_DIRS) $(CFLAGS) -o $@ $<
+	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
+	
+build/%.o: $(C_SRCS)
+	mkdir -p $(shell dirname $@)
+	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
