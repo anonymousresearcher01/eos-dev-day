@@ -16,3 +16,12 @@ void Hal_uart_put_char(uint8_t ch) {
   while (Uart->uartfr.bits.TXFF);  // Wait until Tx buffer is empty
   Uart->uartdr.all = (ch & 0xFF);  // Tx (from board) 16-bit data
 }
+
+uint8_t Hal_uart_get_char(void) {
+  uint32_t uartData;
+  while (Uart->uartfr.bits.RXFE);
+
+  uartData = Uart->uartdr.all;
+
+  return (uint8_t)(uartData & 0xFF);
+}

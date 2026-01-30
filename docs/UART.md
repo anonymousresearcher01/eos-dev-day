@@ -141,11 +141,12 @@ void Hal_uart_init(void) {
 
 void Hal_uart_put_char(uint8_t ch) {
   while (Uart->uartfr.bits.TXFF);  // Wait until Tx buffer is empty
-  Uart->uartdr.all = (ch & 0xFF);  // Tx (from board) 16-bit data
+  Uart->uartdr.all = (ch & 0xFF);  // Tx (from board) 8-bit data
 }
 ```
+위 코드에서 `PrimeCell UART (PL011) Technical Reference Manual` 의 3-6 파트의 노트를 보면 `UART 의 Control Register` 를 프로그래밍하기 전에 반드시 UART 를 비활성화 (Disable) 하라는 조건이 나온다. 여기서 Control Register 는 3-15 파트에 가보면, `UART 의 Control Register (UARTCR)` 이 소개된다. `UARTCR` 이 초기화 시 `RXE` 와 `TXE` 를 제외하고 0 으로 초기화되어 있다고 나와 있다. 따라서 여기서 손수 `RXE` 와 `TXE` 에 해당하는 Bit 를 1 로 Set 할 필요는 없다.
 
-이 코드에서 `PrimeCell UART (PL011) Technical Reference Manual` 의 3-6 파트의 노트를 보면 `UART 의 Control Register` 를 프로그래밍하기 전에 반드시 UART 를 비활성화 (Disable) 하라는 조건이 나온다. 여기서 Control Register 는 3-15 파트에 가보면, `UART 의 Control Register (UARTCR)` 이 소개된다. `UARTCR` 이 초기화 시 RXE 와 TXE 를 제외하고 0 으로 초기화되어 있다고 나와 있다. 따라서 여기서 손수 RXE 와 TXE 에 해당하는 Bit 를 1 로 Set 할 필요는 없다.
+`Hal_uart_put_char()` 에서는 `Tx 버퍼`가 비어질 때 까지 대기 후, 비어진 것이 확인되면, `UARTDR` 레지스터로부터 데이터를 읽어서 Tx 버퍼로 쓰기를 진행한다. 그러면, 하드웨어적으로 UART 하드웨어 시리얼 통신 (Serial Communication) 을 수행한다.
 
 ## 4. UART `한 개의 문자 출력` 검증을 위한 Main() 수정
 만들어진 UART 관련 코드를 호출시키기 위해서, `Main.c` 파일을 아래와 같이 작성한다.
@@ -258,3 +259,213 @@ pulseaudio: Reason: Invalid argument
 N
 ```
 
+## 7. UART `여러 개의 문자 출력` 검증을 위한 함수 추가 및 Main() 수정
+이제 한 개의 문자를 UART 로 전달하는 함수를 활용핵서 `Hello World` 를 입력하는 실습을 진행한다. 실습을 위한 구현 전략은 문자를 한 개 출력하는 것은 UART 하드웨어에 직접 접근해야 구현 가능했던 반면, `문자열`을 출력하는 기능은 UART 하드웨어에 직접 접근하는 방식을 반복적으로 다시 사용하는 (소프트웨어적으로) 것이다.
+
+우선, `lib` 디렉토리를 생성하고 그 안에, `stdio.h` 와 `stdio.c` 를 만든다.
+
+```h
+// stdio.h
+#ifndef LIB_STDIO_H
+#define LIB_STDIO_H
+#include <stdint.h>
+uint32_t putstr(const char* s);
+#endif /* LIB_STDIO_H_ */
+```
+
+```c
+// stdio.c
+#include "stdio.h"
+
+#include "HalUart.h"
+uint32_t putstr(const char* s) {
+  uint32_t character = 0;
+
+  while (*s) {
+    Hal_uart_put_char(*s++);
+    character++;
+  }
+
+  return character;
+}
+```
+
+다음으로 `Main.c` 를 아래와 같이 수정한다.
+```c
+#include <stdint.h>
+
+#include "HalUart.h"
+#include "stdio.h"
+
+static void Hw_init(void);
+
+void main(void) {
+  Hw_init();
+  putstr("Hello World!\n");
+}
+
+static void Hw_init(void) { Hal_uart_init(); }
+```
+
+## 8. Makefile 재수정
+`lib` 디렉토리도 추가헸으니 이 디렉토리에 존재하는 파일들도 빌드에 포함시키기 위해 아래와 같이, Makefile 을 수정한다. 구체적으로 lib 경로 추가와 빌드 생성 루틴을 추가했다.
+
+```makefile
+ARCH = armv7-a # RealViewPB 아키텍쳐 정보
+
+TARGET = rvpb
+
+# CC, AS, LD, OC 는 컴파일 과정에서 필요한 **컴파일러 툴체인 (tool chain)** 을 명시
+# 컴파일러 툴체인은 컴파일 과정에서 사용할 수 있는 유틸리티 기능을 모아놓은 프로그램이다.
+CC = arm-none-eabi-gcc
+AS = arm-none-eabi-as
+LD = arm-none-eabi-ld
+# LD = arm-none-eabi-gcc
+OC = arm-none-eabi-objcopy
+
+LINKER_SCRIPT = ./navilos.ld # 링커 스크립트 명시
+MAP_FILE = build/navilos.map
+
+# ASM_SRCS 와 ASM_OBJS 는 각각 어셈블리 소스 파일 목록과 오브젝트 파일 목록이다.
+ASM_SRCS = $(wildcard boot/*.S) # boot 디렉토리의 모든 S 확장자를 갖는 파일을 목록화
+ASM_OBJS = $(patsubst boot/%.S, build/%.os, $(ASM_SRCS)) # pattern substitute 로 원본 패턴 (boot/%.S) 을 치환할 패턴 (build/%.o) 으로 바꾸는데, 대상 문자열 ($(ASM_SRCS)) 에 대해서 수행
+
+VPATH = boot \
+        hal/$(TARGET) \
+		lib
+
+C_SRCS  = $(wildcard boot/*.c) \
+          $(wildcard hal/$(TARGET)/*.c) \
+		  $(wildcard lib/*.c)
+C_OBJS  = $(patsubst %.c, build/%.o, $(C_SRCS))
+
+
+INC_DIRS  = -I include 			\
+            -I hal	   			\
+            -I hal/$(TARGET)	\
+			-I lib
+
+CFLAGS = -c -g -std=c11
+
+navilos = build/navilos.axf
+navilos_bin = build/navilos.bin
+
+.PHONY: all clean run debug gdb
+
+all: $(navilos)
+
+clean:
+	@rm -fr build
+	
+run: $(navilos) # run 수행을 위해서 우선 $(navilos) 를 필요로 함.
+	qemu-system-arm -M realview-pb-a8 -kernel $(navilos) -nographic
+	
+debug: $(navilos) # debug 수행을 위해서 우선 $(navilos) 를 필요로 함.
+	qemu-system-arm -M realview-pb-a8 -kernel $(navilos) -S -gdb tcp::1234,ipv4 -nographic
+	
+gdb:
+	gdb-multiarch
+
+kill:
+	kill -9 `ps aux | grep 'qemu' | awk 'NR==1{print $$2}'`
+
+$(navilos): $(ASM_OBJS) $(C_OBJS) $(LINKER_SCRIPT)
+	$(LD) -n -T $(LINKER_SCRIPT) -o $(navilos) $(ASM_OBJS) $(C_OBJS) -Map=$(MAP_FILE) 
+	$(OC) -O binary $(navilos) $(navilos_bin)
+
+build/%.os: %.S
+	mkdir -p $(shell dirname $@)
+	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
+
+build/boot/%.o: boot/%.c
+	mkdir -p $(shell dirname $@)
+	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
+
+build/hal/$(TARGET)/%.o: hal/$(TARGET)/%.c
+	mkdir -p $(shell dirname $@)
+	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
+
+build/lib/%.o: lib/%.c
+	mkdir -p $(shell dirname $@)
+	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
+```
+
+## 9. QEMU 로 재검증
+```bash
+dhmin@dhminserver:/mnt/sda/eos-dev-day$ make run
+qemu-system-arm -M realview-pb-a8 -kernel build/navilos.axf -nographic
+pulseaudio: set_sink_input_volume() failed
+pulseaudio: Reason: Invalid argument
+pulseaudio: set_sink_input_mute() failed
+pulseaudio: Reason: Invalid argument
+Hello World!
+```
+
+## 10. UART `입력` 검증을 위한 Main() 수정
+UART 입력의 경우도 출력과 유사하게, `Rx 버퍼`에 데이터가 들어올 때까지 대기 후, `UARTDR` 레지스터에서 데이터를 읽으면 된다. 아래와 같이, `HalUart.h` 에 `Hal_uart_get_char()` 인터페이스를 정의하고, `Uart.c` 에 함수 구현체를 만들어본다.
+
+```h
+// HalUart.h
+#ifndef HAL_HALUART_H_
+#define HAL_HALUART_H_
+
+#include <stdint.h>
+void Hal_uart_init(void);
+void Hal_uart_put_char(uint8_t ch);
+uint8_t Hal_uart_get_char(void);
+#endif /* HAL_HALUART_H_ */
+```
+
+```c
+// Uart.c
+...
+(중략)
+...
+uint8_t Hal_uart_get_char(void) {
+  uint32_t uartData;
+  while (Uart->uartfr.bits.RXFE); // Wait until Rx buffer is not empty
+
+  uartData = Uart->uartdr.all;
+
+  return (uint8_t)(uartData & 0xFF);
+}
+```
+
+다음으로, `Main.c` 도 아래와 같이 수정한다.
+
+```c
+...
+void main(void) {
+  Hw_init();
+  putstr("Hello World!\n");
+
+  uint32_t i = 100;
+  while (i--) {
+    uint8_t character = Hal_uart_get_char();
+    Hal_uart_put_char(character);
+  }
+}
+```
+# DMin Exercise 1: 메모리 접근 시 발생하는 Data Path
+`PrimeCell UART (PL011) Technical Reference Manual` 의 1-4, 1-5, 1-6 이나 3-7 파트를 보면 Platform BaseBoard-A8 (PB-A8) 에 대한 시스템 아키텍쳐가 설명되어 있다. 
+
+<img src="../assets/pb-a8.png" width="500">
+
+이러한 시스템 아키텍쳐를 갖는 RealViewPB 보드에서 CPU 가 칩 내부에 있는 레지스터나 메모리에 접근하는 경로는 어떻게 되는가?
+
+# Answer for Exercise 1
+CPU 에서 레지스터나 메모리를 거치는 경로는 아래와 같다. 
+
+    1. CPU 내부 프로세서에서 직접 접근 가능한 캐시나 RAM
+    2. 또는, CPU -> AXI Interconnect -> DDR/SDRAM Controller -> DDR/SDRAM
+
+# DMin Exercise 2: UART 레지스터 접근 시 발생하는 Data Path
+CPU 가 UART 하드웨어 버퍼나 레지스터에 존재하는 데이터를 접근하는 경로는 어떻게 되는가?
+  
+# Answer for Exercise 2
+CPU 에서 UART 내부 버퍼나 레지스터에 데이터를 접근하는 경로는 아래와 같다. (매뉴얼 3-23 (Southbridge) 파트 보면 UART 는 APB 거치는 것을 확인할 수 있다.)
+
+    CPU -> AXI Interconnect -> AXI-to-APB Bridge -> Advanced Peripheral Bus (APB) Interconnect -> UART -> UART FIFO Buffer or UART 레지스터
+
+# DMin Project 1: UART 데이터 접근 지연을 줄일 수 있는 최적화
+# DMin Project 2: 우선순위가 다른 데이터 전송을 위한 선택적 UART 데이터 전달 기능
