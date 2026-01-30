@@ -13,11 +13,11 @@ UART 는 어떠한 데이터 값이든 하드웨어와 소프트웨어가 주고
 - p.187 (Chapter: Programmer’s Reference)
 <img src="../assets/uart_pr.png" width="500">
 
-아래 그림은 구체적으로 이 PL011 PimeCell UART 가 어떤 레지스터들을 갖고 있는지를 봐야 하는데 이것도 데이터 시트를 통해 알 수 있다. 아래 그림은 레지스터 목록의 일부이다.
+아래 그림은 구체적으로 이 PL011 PimeCell UART 가 어떤 레지스터들을 갖고 있는지를 봐야 하는데 이것 역시 `PrimeCell UART (PL011) Technical Reference Manual` 데이터 시트를 통해 알 수 있다. 아래 그림은 레지스터 목록 (매뉴얼의 3-3 파트) 의 일부이다.
 <img src="../assets/uart_register_list.png" width="500">
 
 ### UART 레지스터의 UARTDR 설명
-여기서는 대표적으로 **Data Register** 를 의미하는 `UARTDR` 에 대해서 살펴본다.
+여기서는 대표적으로 **Data Register** 를 의미하는 `UARTDR` (3-5, 3-6 파트) 에 대해서 살펴본다.
 아래 그림들은 UARTDR 에 대한 구체적 설명을 나타낸다.
 
 <img src="../assets/uartdr_1.png" width="300">
@@ -101,7 +101,7 @@ volatile PL011_t* Uart = (PL011_t*)UART_BASE_ADDRESS0;
 // 것을 방지하도록 하기 위함.
 ```
 
-## 3. UART 접근을 위한 공용 인터페이스
+## 3. UART 접근을 위한 공용 인터페이스 제작
 다른 임베디드 플랫폼 보드에서도 UART 가 있지만 각자마다 다른 레지스터와 다른 쓰임새를 갖고 있기에 전용의 새로운 변수를 만들어야 한다. 그럼에도 불구하고 펌웨어 응용 개발의 입장에서는 공용 인터페이스를 통해서 같은 방식으로 사용할 수 있는 것이 Generalization (일반화, 범용성) 관점에서 그리고 개발 용이성 관점에서 권장되는 방식이다. 
 
 ### UART 공용 인터페이스 선언
@@ -145,7 +145,9 @@ void Hal_uart_put_char(uint8_t ch) {
 }
 ```
 
-## 4. UART 출력 검증을 위한 Main() 수정
+이 코드에서 `PrimeCell UART (PL011) Technical Reference Manual` 의 3-6 파트의 노트를 보면 `UART 의 Control Register` 를 프로그래밍하기 전에 반드시 UART 를 비활성화 (Disable) 하라는 조건이 나온다. 여기서 Control Register 는 3-15 파트에 가보면, `UART 의 Control Register (UARTCR)` 이 소개된다. `UARTCR` 이 초기화 시 RXE 와 TXE 를 제외하고 0 으로 초기화되어 있다고 나와 있다. 따라서 여기서 손수 RXE 와 TXE 에 해당하는 Bit 를 1 로 Set 할 필요는 없다.
+
+## 4. UART `한 개의 문자 출력` 검증을 위한 Main() 수정
 만들어진 UART 관련 코드를 호출시키기 위해서, `Main.c` 파일을 아래와 같이 작성한다.
 ```c
 #include <stdint.h>
@@ -156,17 +158,13 @@ static void Hw_init(void);
 
 void main(void) {
   Hw_init();
-
-  uint32_t i = 100;
-  while (i--) {
-    Hal_uart_put_char('N');
-  }
+  Hal_uart_put_char('N');
 }
 
 static void Hw_init(void) { Hal_uart_init(); }
 ```
 
-이 `main()` 코드는 단순히, 100 번 N 문자를 UART 로 보내지면서 출력되도록 의도한 코드이다.
+이 `main()` 코드는 단순히, `N` 문자를 UART 로 보내지면서 출력되도록 의도한 코드이다.
 
 ## 5. Makefile 수정
 Makefile 또한 다음의 내용을 갖도록 한다.
@@ -257,5 +255,6 @@ pulseaudio: set_sink_input_volume() failed
 pulseaudio: Reason: Invalid argument
 pulseaudio: set_sink_input_mute() failed
 pulseaudio: Reason: Invalid argument
-NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN
+N
 ```
+
