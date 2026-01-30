@@ -18,16 +18,19 @@ ASM_SRCS = $(wildcard boot/*.S) # boot 디렉토리의 모든 S 확장자를 갖
 ASM_OBJS = $(patsubst boot/%.S, build/%.os, $(ASM_SRCS)) # pattern substitute 로 원본 패턴 (boot/%.S) 을 치환할 패턴 (build/%.o) 으로 바꾸는데, 대상 문자열 ($(ASM_SRCS)) 에 대해서 수행
 
 VPATH = boot \
-        hal/$(TARGET) 
+        hal/$(TARGET) \
+		lib
 
 C_SRCS  = $(wildcard boot/*.c) \
-          $(wildcard hal/$(TARGET)/*.c)
+          $(wildcard hal/$(TARGET)/*.c) \
+		  $(wildcard lib/*.c)
 C_OBJS  = $(patsubst %.c, build/%.o, $(C_SRCS))
 
 
 INC_DIRS  = -I include 			\
             -I hal	   			\
-            -I hal/$(TARGET)	
+            -I hal/$(TARGET)	\
+			-I lib
 
 CFLAGS = -c -g -std=c11
 
@@ -66,5 +69,9 @@ build/boot/%.o: boot/%.c
 	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
 
 build/hal/$(TARGET)/%.o: hal/$(TARGET)/%.c
+	mkdir -p $(shell dirname $@)
+	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
+
+build/lib/%.o: lib/%.c
 	mkdir -p $(shell dirname $@)
 	$(CC) -march=$(ARCH) $(INC_DIRS) $(CFLAGS) -o $@ $<
