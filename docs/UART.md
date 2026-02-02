@@ -446,26 +446,27 @@ void main(void) {
   }
 }
 ```
-# DMin Exercise 1: 메모리 접근 시 발생하는 Data Path
+# DMin's Exercises
+## Exercise 1: 메모리 접근 시 발생하는 Data Path
 `PrimeCell UART (PL011) Technical Reference Manual` 의 1-4, 1-5, 1-6 이나 3-7 파트를 보면 Platform BaseBoard-A8 (PB-A8) 에 대한 시스템 아키텍쳐가 설명되어 있다. 
 
 <img src="../assets/pb-a8.png" width="500">
 
 이러한 시스템 아키텍쳐를 갖는 RealViewPB 보드에서 CPU 가 칩 내부에 있는 레지스터나 메모리에 접근하는 경로는 어떻게 되는가?
+## Exercise 2: UART 레지스터 접근 시 발생하는 Data Path
+CPU 가 UART 하드웨어 버퍼나 레지스터에 존재하는 데이터를 접근하는 경로는 어떻게 되는가?
 
-# Answer for Exercise 1
+## Answer for Exercise 1
 CPU 에서 레지스터나 메모리를 거치는 경로는 아래와 같다. 
 
     1. CPU 내부 프로세서에서 직접 접근 가능한 캐시나 RAM
     2. 또는, CPU -> AXI Interconnect -> DDR/SDRAM Controller -> DDR/SDRAM
 
-# DMin Exercise 2: UART 레지스터 접근 시 발생하는 Data Path
-CPU 가 UART 하드웨어 버퍼나 레지스터에 존재하는 데이터를 접근하는 경로는 어떻게 되는가?
-  
-# Answer for Exercise 2
+## Answer for Exercise 2
 CPU 에서 UART 내부 버퍼나 레지스터에 데이터를 접근하는 경로는 아래와 같다. (매뉴얼 3-23 (Southbridge) 파트 보면 UART 는 APB 거치는 것을 확인할 수 있다.)
 
     CPU -> AXI Interconnect -> AXI-to-APB Bridge -> Advanced Peripheral Bus (APB) Interconnect -> UART -> UART FIFO Buffer or UART 레지스터
 
-# DMin Project 1: UART 데이터 접근 지연을 줄일 수 있는 최적화
-# DMin Project 2: 우선순위가 다른 데이터 전송을 위한 선택적 UART 데이터 전달 기능
+# DMin Projects
+## Project 1: UART 데이터 접근 지연을 줄일 수 있는 최적화
+## Project 2: 우선순위가 다른 데이터 전송을 위한 선택적 UART 데이터 전달 기능
